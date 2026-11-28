@@ -1,22 +1,29 @@
 ---
 # =============================================================================
 # Playbook: Lab 03 - Collect Cisco Interface Information
-# Description: Collects operational and configured interface facts and displays
-#              a structured report for each IOS switch or router.
-# Usage: Run with an inventory containing Cisco IOS/IOS-XE devices.
+# Description: Collects operational and configured interface facts from IOS
+#              and NX-OS devices and displays a structured report.
+# Usage: Set ansible_network_os per host/group to cisco.ios.ios or
+#        cisco.nxos.nxos in the AWX inventory.
 # =============================================================================
 
 - name: Collect and display Cisco interface information
   hosts: all
-  connection: network_cli
+  connection: ansible.netcommon.network_cli
   become: false
   gather_facts: false
 
-  vars:
-    ansible_network_os: ios
-
   tasks:
-    # Operational facts include link status, MAC, MTU, bandwidth, and addresses.
+    - name: Require a supported Cisco network OS
+      ansible.builtin.assert:
+        that:
+          - ansible_network_os is defined
+          - ansible_network_os in ['ios', 'cisco.ios.ios', 'nxos', 'cisco.nxos.nxos']
+        fail_msg: >-
+          Set ansible_network_os to ios/cisco.ios.ios for IOS or
+          nxos/cisco.nxos.nxos for NX-OS in the inventory.
+
+    # IOS facts include operational interface details and parsed resource data.
     - name: Gather IOS interface and resource facts
       cisco.ios.ios_facts:
         gather_subset:
@@ -26,6 +33,19 @@
           - interfaces
           - l2_interfaces
           - l3_interfaces
+      when: ansible_network_os in ['ios', 'cisco.ios.ios']
+
+    # NX-OS provides the same fact groups through its platform-specific module.
+    - name: Gather NX-OS interface and resource facts
+      cisco.nxos.nxos_facts:
+        gather_subset:
+          - min
+          - interfaces
+        gather_network_resources:
+          - interfaces
+          - l2_interfaces
+          - l3_interfaces
+      when: ansible_network_os in ['nxos', 'cisco.nxos.nxos']
 
     # Keep operational facts and normalized config resources in one report.
     - name: Build structured interface report
@@ -33,6 +53,7 @@
         lab03_interface_report:
           device:
             hostname: "{{ ansible_net_hostname | default(inventory_hostname) }}"
+            network_os: "{{ ansible_network_os }}"
             model: "{{ ansible_net_model | default('unknown') }}"
             os_version: "{{ ansible_net_version | default('unknown') }}"
             serial_number: "{{ ansible_net_serialnum | default('unknown') }}"
