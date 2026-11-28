@@ -1,0 +1,39 @@
+---
+# =============================================================================
+# Playbook: Lab 03 - Collect Cisco Interface Information
+# Description: Collects IOS interface facts and displays a structured report
+#              for each switch or router in the inventory.
+# Usage: Run with an inventory containing Cisco IOS/IOS-XE devices.
+# =============================================================================
+
+- name: Collect and display Cisco interface information
+  hosts: all
+  connection: network_cli
+  become: false
+  gather_facts: false
+
+  vars:
+    ansible_network_os: ios
+
+  tasks:
+    # ios_facts parses interface information into ansible_net_interfaces.
+    - name: Gather IOS interface facts
+      cisco.ios.ios_facts:
+        gather_subset:
+          - min
+          - interfaces
+
+    # Keep device metadata and the parsed interface dictionary together.
+    - name: Build structured interface report
+      ansible.builtin.set_fact:
+        lab03_interface_report:
+          device:
+            hostname: "{{ ansible_net_hostname | default(inventory_hostname) }}"
+            model: "{{ ansible_net_model | default('unknown') }}"
+            os_version: "{{ ansible_net_version | default('unknown') }}"
+            serial_number: "{{ ansible_net_serialnum | default('unknown') }}"
+          interfaces: "{{ ansible_net_interfaces | default({}) }}"
+
+    - name: Display structured interface report
+      ansible.builtin.debug:
+        var: lab03_interface_report
