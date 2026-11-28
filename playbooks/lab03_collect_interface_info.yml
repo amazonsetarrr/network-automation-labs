@@ -1,8 +1,8 @@
 ---
 # =============================================================================
 # Playbook: Lab 03 - Collect Cisco Interface Information
-# Description: Collects IOS interface facts and displays a structured report
-#              for each switch or router in the inventory.
+# Description: Collects operational and configured interface facts and displays
+#              a structured report for each IOS switch or router.
 # Usage: Run with an inventory containing Cisco IOS/IOS-XE devices.
 # =============================================================================
 
@@ -16,14 +16,18 @@
     ansible_network_os: ios
 
   tasks:
-    # ios_facts parses interface information into ansible_net_interfaces.
-    - name: Gather IOS interface facts
+    # Operational facts include link status, MAC, MTU, bandwidth, and addresses.
+    - name: Gather IOS interface and resource facts
       cisco.ios.ios_facts:
         gather_subset:
           - min
           - interfaces
+        gather_network_resources:
+          - interfaces
+          - l2_interfaces
+          - l3_interfaces
 
-    # Keep device metadata and the parsed interface dictionary together.
+    # Keep operational facts and normalized config resources in one report.
     - name: Build structured interface report
       ansible.builtin.set_fact:
         lab03_interface_report:
@@ -32,7 +36,11 @@
             model: "{{ ansible_net_model | default('unknown') }}"
             os_version: "{{ ansible_net_version | default('unknown') }}"
             serial_number: "{{ ansible_net_serialnum | default('unknown') }}"
-          interfaces: "{{ ansible_net_interfaces | default({}) }}"
+          operational_interfaces: "{{ ansible_net_interfaces | default({}) }}"
+          configured_interfaces:
+            interfaces: "{{ (ansible_network_resources | default({})).interfaces | default([]) }}"
+            l2_interfaces: "{{ (ansible_network_resources | default({})).l2_interfaces | default([]) }}"
+            l3_interfaces: "{{ (ansible_network_resources | default({})).l3_interfaces | default([]) }}"
 
     - name: Display structured interface report
       ansible.builtin.debug:
